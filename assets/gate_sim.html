@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transistor Logic Gate Simulators (Module B)</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #002A1B;
+    --panel: #06382A;
+    --text: #EEF8F1;
+    --muted: #9FCDB3;
+    --accent: #C8F54A;
+    --border: #1E6A4A;
+    --green: #6EE7B7;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2px 4px;
+    background: transparent;
+    color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+  }
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+    color: #EEF8F1;
+  }
+  .signal-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .badge {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  .badge.high {
+    background: rgba(110, 231, 183, 0.15);
+    color: var(--green);
+    border: 1px solid rgba(110, 231, 183, 0.3);
+  }
+  .badge.low {
+    background: rgba(248, 113, 113, 0.15);
+    color: var(--red);
+    border: 1px solid rgba(248, 113, 113, 0.3);
+  }
+  .arrow {
+    color: var(--muted);
+  }
+  .desc {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .framewrap {
+    width: 100%;
+    height: 520px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #000;
+  }
+  #circuitFrame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #000;
+  }
+  .links {
+    margin: 8px 0 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  .status-text {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  li {
+    margin-bottom: 3px;
+  }
+  b {
+    color: #EEF8F1;
+  }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+  <div class="header-row">
+    <h3 id="title">Transistor Logic Gate Simulation</h3>
+    <div class="signal-bar">
+      <span>Input A:</span>
+      <span id="aBadge" class="badge low">0 &middot; LOW (0 V)</span>
+      <span id="bLabel">Input B:</span>
+      <span id="bBadge" class="badge low">0 &middot; LOW (0 V)</span>
+      <span class="arrow">&rarr;</span>
+      <span>Output:</span>
+      <span id="outBadge" class="badge low">0 &middot; LOW (LED OFF)</span>
+    </div>
+  </div>
+
+  <p class="desc" id="desc"></p>
+
+  <div class="framewrap">
+    <iframe id="circuitFrame" title="Live logic gate transistor circuit" allow="clipboard-read; clipboard-write"></iframe>
+  </div>
+
+  <div class="links">
+    <a id="open" target="_blank" rel="noopener">Open in full Falstad simulator &rarr;</a>
+    <span id="simStatus" class="status-text">Connecting to simulator&hellip;</span>
+  </div>
+
+  <ul id="notes"></ul>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const frame = $('circuitFrame');
+  let sim = null;
+  let current = { gate: 'NOT', a: 0, b: 0 };   // state shown on the page
+  let appliedKey = null;                        // state currently loaded in CircuitJS
+  let checking = false;
+
+  const keyOf = s => `${s.gate}:${s.a}:${s.b}`;
+  const vLabel = v => (v ? 'HIGH (5V)' : 'LOW (0V)');
+
+  const NOTE_PULLDOWN = '<b>R<sub>B1</sub> = R<sub>B2</sub> = 10 k&Omega;</b> (base resistors), <b>R<sub>L</sub> = 4.7 k&Omega;</b> (pull-down), <b>R<sub>LED</sub> = 330 &Omega;</b> (LED current-limiter), <b>Q1, Q2 = NPN</b> (&beta; = 100), <b>V<sub>CC</sub> = 5 V</b>';
+  const NOTE_PULLUP   = '<b>R<sub>B1</sub> = R<sub>B2</sub> = 10 k&Omega;</b> (base resistors), <b>R<sub>1</sub> = 330 &Omega;</b> (collector pull-up), <b>R<sub>LED</sub> = 330 &Omega;</b> (LED current-limiter), <b>Q1, Q2 = NPN</b> (&beta; = 100), <b>V<sub>CC</sub> = 5 V</b>';
+
+  // NPN transistor line: base on the left, collector on top, emitter below.
+  const tr = (x, y, on) => `t ${x} ${y} ${x + 48} ${y} 0 1 ${on ? 0.7 : 0} 0 100 default`;
+
+  // Shared by every two-input gate: base resistors, input rails and the A/B/LED/output labels.
+  // rowA / rowB are the y-coordinates of the two base resistors, ledY the LED label height.
+  function twoInputFront(s, ledX, outX, outY, rowA = 128, rowB = 208, ledY = 300) {
+    return [
+      `r 128 ${rowA} 224 ${rowA} 0 10000`,
+      `R 128 ${rowA} 80 ${rowA} 0 0 40 ${s.a ? 5 : 0} 0 0 0.5`,
+      `r 128 ${rowB} 224 ${rowB} 0 10000`,
+      `R 128 ${rowB} 80 ${rowB} 0 0 40 ${s.b ? 5 : 0} 0 0 0.5`,
+      `x 25 ${rowA - 40} 135 ${rowA - 40} 0 14 Input A: ${vLabel(s.a)}`,
+      `x 25 ${rowB - 40} 135 ${rowB - 40} 0 14 Input B: ${vLabel(s.b)}`,
+      `x ${ledX} ${ledY} ${ledX + 80} ${ledY} 0 14 Output LED (${GATES[s.gate].out(s) ? 'ON' : 'OFF'})`,
+      `x ${outX} ${outY} ${outX + 60} ${outY} 0 12 Gate Output (Y)`
+    ];
+  }
+
+  /* ------------------------------------------------------------------
+   * Gate registry - every Module B simulator lives here.
+   * To add a gate: add an entry with
+   *   inputs : 1 or 2
+   *   title  : heading shown above the circuit
+   *   out(s) : boolean output for state s = {a, b}
+   *   notes  : array of HTML strings shown under the circuit
+   *   circuit(s) : array of CircuitJS lines (without the "$" header line)
+   * then add the gate name and iframe height to SIM_HEIGHTS in modules/logic_gates.py.
+   * ------------------------------------------------------------------ */
+  const GATES = {
+    NOT: {
+      inputs: 1,
+      title: 'Transistor Inverter (NOT Gate) Simulation',
+      out: s => 1 - s.a,
+      notes: [
+        '<b>R1 = 330 &Omega;</b> (collector pull-up), <b>R2 = 10 k&Omega;</b> (base resistor), <b>R3 = 330 &Omega;</b> (LED current-limiter), <b>Q1 = NPN</b> (&beta; = 100), <b>Vcc = 5 V</b>',
+        '<b>Input A = HIGH (5 V)</b>: Base current drives Q1 into deep saturation (V<sub>CE</sub> &asymp; 0.2 V), shunting current to ground &rarr; LED is starved and turns <b>OFF (0)</b>.',
+        '<b>Input A = LOW (0 V)</b>: Q1 enters cutoff (open switch) &rarr; current flows through pull-up R1 into the LED branch &rarr; LED turns <b>ON (1)</b>.'
+      ],
+      circuit: s => {
+        const vin = s.a ? 5 : 0;
+        return [
+          // Vcc rail (+5V)
+          "R 272 48 272 16 0 0 40 5 0 0 0.5",
+          // R1 (pull-up 330 ohm) from Vcc down to collector node
+          "r 272 48 272 128 0 330",
+          "w 272 128 272 160 0",
+          "w 272 160 272 192 0",
+          // Output branch to LED
+          "w 272 160 352 160 0",
+          "r 352 160 352 208 0 330",
+          "162 352 208 352 256 1 2.1024259 1 0 0 0.01",
+          "g 352 256 352 272 0",
+          // Q1 NPN (initialised in cutoff when A=0, avoiding spurious conduction)
+          `t 224 208 272 208 0 1 ${s.a ? 0.7 : 0} ${s.a ? 0.5 : 0} 100 default`,
+          "g 272 224 272 240 0",
+          // Base resistor (10k) + input rail
+          "r 128 208 224 208 0 10000",
+          `R 128 208 80 208 0 0 40 ${vin} 0 0 0.5`,
+          // Annotations
+          `x 25 168 135 168 0 14 Input A: ${vLabel(s.a)}`,
+          `x 385 236 465 236 0 14 Output LED (${s.a ? "OFF" : "ON"})`,
+          "x 280 148 340 148 0 12 Inverter Output (Y)"
+        ];
+      }
+    },
+
+    AND: {
+      inputs: 2,
+      title: 'Transistor AND Gate Simulation',
+      out: s => s.a & s.b,
+      notes: [
+        NOTE_PULLDOWN,
+        'The two transistors are in <b>series</b>: Q1 (driven by A) sits on top of Q2 (driven by B), so current can only reach the output when <b>both</b> are switched on.',
+        '<b>A = B = HIGH</b>: both transistors conduct, the output rises to about 3.6 V and the LED turns <b>ON (1)</b>. Any other input leaves the series path open, the 4.7 k&Omega; pull-down holds the output low and the LED stays <b>OFF (0)</b>.'
+      ],
+      circuit: s => [
+        // Q1 (A) on top, Q2 (B) below it - series path from Vcc to the output
+        "R 272 112 272 80 0 0 40 5 0 0 0.5",
+        tr(224, 128, s.a),
+        "w 272 144 272 192 0",
+        tr(224, 208, s.b),
+        // Output node = emitter of Q2: 4.7k pull-down + LED branch
+        "r 272 224 272 288 0 4700",
+        "g 272 288 272 304 0",
+        "w 272 224 352 224 0",
+        "r 352 224 352 272 0 330",
+        "162 352 272 352 320 1 2.1024259 1 0 0 0.01",
+        "g 352 320 352 336 0",
+        ...twoInputFront(s, 385, 280, 212)
+      ]
+    },
+
+    OR: {
+      inputs: 2,
+      title: 'Transistor OR Gate Simulation',
+      out: s => s.a | s.b,
+      notes: [
+        NOTE_PULLDOWN,
+        'The two transistors are in <b>parallel</b>: both collectors connect to V<sub>CC</sub> and both emitters drive the same output node, so <b>either</b> transistor can pull the output high.',
+        '<b>A = HIGH or B = HIGH</b>: at least one transistor conducts, the output rises to about 3.7&ndash;4 V and the LED turns <b>ON (1)</b>. Only <b>A = B = LOW</b> keeps both off, so the pull-down holds the output low and the LED stays <b>OFF (0)</b>.'
+      ],
+      circuit: s => [
+        // Q1 (A) and Q2 (B) in parallel - both collectors on Vcc, emitters tied together
+        "R 272 112 272 80 0 0 40 5 0 0 0.5",
+        tr(224, 128, s.a),
+        "R 272 192 304 192 0 0 40 5 0 0 0.5",
+        tr(224, 208, s.b),
+        "w 272 144 352 144 0",
+        "w 352 144 352 224 0",
+        "w 272 224 352 224 0",
+        // Output node: 4.7k pull-down + LED branch
+        "r 352 224 352 288 0 4700",
+        "g 352 288 352 304 0",
+        "w 352 224 432 224 0",
+        "r 432 224 432 272 0 330",
+        "162 432 272 432 320 1 2.1024259 1 0 0 0.01",
+        "g 432 320 432 336 0",
+        // "Gate Output (Y)" label sits above the output wire, clear of the resistor values.
+        ...twoInputFront(s, 465, 362, 206)
+      ]
+    },
+
+    NAND: {
+      inputs: 2,
+      title: 'Transistor NAND Gate Simulation',
+      out: s => 1 - (s.a & s.b),
+      notes: [
+        NOTE_PULLUP,
+        'The two transistors are in <b>series</b> (Q1 driven by A above Q2 driven by B) and the output is taken <b>above</b> them, between the pull-up R<sub>1</sub> and Q1&rsquo;s collector.',
+        '<b>A = B = HIGH</b>: both transistors saturate, giving a path to ground that pulls the output down to a few tenths of a volt &rarr; LED <b>OFF (0)</b>.',
+        '<b>Any other input</b>: the series path to ground is broken, so R<sub>1</sub> pulls the output high and the LED turns <b>ON (1)</b>. The output is high unless both inputs are high.'
+      ],
+      circuit: s => [
+        // Vcc -> pull-up R1 -> output node, sitting above the series stack
+        "R 272 48 272 16 0 0 40 5 0 0 0.5",
+        "r 272 48 272 112 0 330",
+        "w 272 112 272 128 0",
+        // Q1 (A) on top of Q2 (B), emitter of Q2 to ground
+        tr(224, 144, s.a),
+        "w 272 160 272 208 0",
+        tr(224, 224, s.b),
+        "g 272 240 272 256 0",
+        // Output node feeds the LED branch
+        "w 272 112 384 112 0",
+        "r 384 112 384 160 0 330",
+        "162 384 160 384 208 1 2.1024259 1 0 0 0.01",
+        "g 384 208 384 224 0",
+        ...twoInputFront(s, 417, 312, 100, 144, 224, 184)
+      ]
+    },
+
+    NOR: {
+      inputs: 2,
+      title: 'Transistor NOR Gate Simulation',
+      out: s => 1 - (s.a | s.b),
+      notes: [
+        NOTE_PULLUP,
+        'The two transistors are in <b>parallel</b>: both collectors join the output node above them and each emitter goes to ground, so <b>either</b> transistor can pull the output down.',
+        '<b>A = HIGH or B = HIGH (or both)</b>: at least one transistor saturates and pulls the output to a few tenths of a volt &rarr; LED <b>OFF (0)</b>.',
+        '<b>A = B = LOW</b>: both transistors are in cutoff, so R<sub>1</sub> pulls the output high and the LED turns <b>ON (1)</b>.'
+      ],
+      circuit: s => [
+        // Vcc -> pull-up R1 -> output node above the transistors
+        "R 272 48 272 16 0 0 40 5 0 0 0.5",
+        "r 272 48 272 112 0 330",
+        "w 272 112 272 128 0",
+        // Q1 (A) and Q2 (B) in parallel, each emitter to its own ground
+        tr(224, 144, s.a),
+        "g 272 160 272 176 0",
+        tr(224, 224, s.b),
+        "g 272 240 272 256 0",
+        // Q2's collector rejoins the output node through a bus on the right
+        "w 272 208 336 208 0",
+        "w 336 112 336 208 0",
+        "w 272 112 336 112 0",
+        // Output node feeds the LED branch
+        "w 336 112 416 112 0",
+        "r 416 112 416 160 0 330",
+        "162 416 160 416 208 1 2.1024259 1 0 0 0.01",
+        "g 416 208 416 224 0",
+        ...twoInputFront(s, 449, 346, 100, 144, 224, 184)
+      ]
+    }
+  };
+
+  const gateOf = s => GATES[s.gate];
+  const circuitText = s => [CircuitLab.HEADER, ...gateOf(s).circuit(s)].join('\n');
+
+  function setBadge(el, v, text) {
+    el.className = 'badge ' + (v ? 'high' : 'low');
+    el.textContent = text;
+  }
+
+  function updateBadges(s) {
+    const g = gateOf(s);
+    const out = g.out(s) ? 1 : 0;
+    const two = g.inputs === 2;
+    $('title').textContent = g.title;
+    setBadge($('aBadge'), s.a, s.a ? '1 · HIGH (5 V)' : '0 · LOW (0 V)');
+    setBadge($('bBadge'), s.b, s.b ? '1 · HIGH (5 V)' : '0 · LOW (0 V)');
+    $('bLabel').style.display = two ? '' : 'none';
+    $('bBadge').style.display = two ? '' : 'none';
+    $('desc').innerHTML = 'This circuit simulation is locked and synchronized directly with the ' +
+      (two ? '<b>Input A</b> and <b>Input B</b> toggles' : '<b>Input A</b> toggle') +
+      ' above. Circuit components cannot be accidentally moved or disconnected.';
+    setBadge($('outBadge'), out, out ? '1 · HIGH (LED ON)' : '0 · LOW (LED OFF)');
+    $('notes').innerHTML = g.notes.map(t => `<li>${t}</li>`).join('');
+    $('open').href = 'https://www.falstad.com/circuit/circuitjs.html?cct=' + encodeURIComponent(circuitText(s));
+  }
+
+  function statusText(s) {
+    const inputs = gateOf(s).inputs === 2
+      ? `A: ${s.a ? 'HIGH' : 'LOW'} · B: ${s.b ? 'HIGH' : 'LOW'}`
+      : `A: ${s.a ? 'HIGH' : 'LOW'}`;
+    return `${s.gate} gate · ${inputs}`;
+  }
+
+  // Swap the circuit inside the running CircuitJS (no iframe reload).
+  function applyCircuit(s) {
+    current = s;
+    updateBadges(s);
+    if (!sim) return;
+    try {
+      sim.importCircuit(circuitText(s), false);
+      appliedKey = keyOf(s);
+      $('simStatus').textContent = statusText(s);
+    } catch (err) {
+      console.error('CircuitJS importCircuit failed:', err);
+    }
+  }
+
+  function normalise(d) {
+    const gate = GATES[d.gate] ? d.gate : 'NOT';
+    return { gate, a: Number(d.a) ? 1 : 0, b: GATES[gate].inputs === 2 && Number(d.b) ? 1 : 0 };
+  }
+
+  async function fetchState() {
+    const res = await fetch('/api/gate_state', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`gate_state HTTP ${res.status}`);
+    return normalise(await res.json());
+  }
+
+  // Poll the state published by the Streamlit controls.
+  async function pollState() {
+    if (checking) return;
+    checking = true;
+    try {
+      const s = await fetchState();
+      // Re-apply when the state changed, or when an earlier import did not take.
+      if (keyOf(s) !== keyOf(current) || (sim && appliedKey !== keyOf(current))) applyCircuit(s);
+    } catch (_) {
+      // transient network error: try again on the next poll
+    } finally {
+      checking = false;
+    }
+  }
+
+  (async () => {
+    try { current = await fetchState(); } catch (_) {}
+    updateBadges(current);
+    CircuitLab.connect(frame, circuitText(current), {
+      timeoutMs: 30000,
+      onReady(s) { sim = s; applyCircuit(current); },
+      onTimeout: () => { $('simStatus').textContent = 'Simulator unavailable — an internet connection to falstad.com is required.'; },
+    });
+    window.setInterval(pollState, 100);
+  })();
+})();
+</script>
+</body>
+</html>

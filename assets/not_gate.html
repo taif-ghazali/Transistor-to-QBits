@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transistor Inverter (NOT Gate) Simulator</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #002A1B;
+    --panel: #06382A;
+    --text: #EEF8F1;
+    --muted: #9FCDB3;
+    --accent: #C8F54A;
+    --border: #1E6A4A;
+    --green: #6EE7B7;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2px 4px;
+    background: transparent;
+    color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+  }
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+    color: #EEF8F1;
+  }
+  .signal-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .badge {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  .badge.high {
+    background: rgba(110, 231, 183, 0.15);
+    color: var(--green);
+    border: 1px solid rgba(110, 231, 183, 0.3);
+  }
+  .badge.low {
+    background: rgba(248, 113, 113, 0.15);
+    color: var(--red);
+    border: 1px solid rgba(248, 113, 113, 0.3);
+  }
+  .arrow {
+    color: var(--muted);
+  }
+  .desc {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .framewrap {
+    width: 100%;
+    height: 520px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #000;
+  }
+  #circuitFrame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #000;
+  }
+  .links {
+    margin: 8px 0 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  .status-text {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  li {
+    margin-bottom: 3px;
+  }
+  b {
+    color: #EEF8F1;
+  }
+</style>
+</head>
+<body>
+  <div class="header-row">
+    <h3>Transistor Inverter (NOT Gate) Simulation</h3>
+    <div class="signal-bar">
+      <span>Input signal:</span>
+      <span id="inBadge" class="badge low">0 · LOW (0 V)</span>
+      <span class="arrow">&rarr;</span>
+      <span>Output:</span>
+      <span id="outBadge" class="badge high">1 · HIGH (LED ON)</span>
+    </div>
+  </div>
+
+  <p class="desc">
+    This circuit simulation is locked and synchronized directly with the <b>Input A</b> toggle above.
+    Circuit components cannot be accidentally moved or disconnected.
+  </p>
+
+  <div class="framewrap">
+    <iframe id="circuitFrame" title="Live NOT gate transistor circuit" allow="clipboard-read; clipboard-write"></iframe>
+  </div>
+
+  <div class="links">
+    <a id="open" target="_blank" rel="noopener">Open in full Falstad simulator &rarr;</a>
+    <span id="simStatus" class="status-text">Connecting to simulator…</span>
+  </div>
+
+  <ul>
+    <li><b>R1 = 330 Ω</b> (collector pull-up), <b>R2 = 10 kΩ</b> (base resistor), <b>R3 = 330 Ω</b> (LED current-limiter), <b>Q1 = NPN</b> (β = 100), <b>Vcc = 5 V</b></li>
+    <li><b>Input A = HIGH (5 V)</b>: Base current drives Q1 into deep saturation (V<sub>CE</sub> ≈ 0.2 V), shunting current to ground &rarr; LED is starved and turns <b>OFF (0)</b>.</li>
+    <li><b>Input A = LOW (0 V)</b>: Q1 enters cutoff (open switch) &rarr; current flows through pull-up R1 into the LED branch &rarr; LED turns <b>ON (1)</b>.</li>
+  </ul>
+
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const frame = $('circuitFrame');
+  let sim = null;
+  let simulatorInitialized = false;
+  let currentA = 0;
+  let isChecking = false;
+
+  function circuitText(stateA) {
+    const vin = stateA ? 5 : 0;
+    const labelState = stateA ? "HIGH (5V)" : "LOW (0V)";
+    const vbeInit = stateA ? 0.7 : 0;
+    const vbcInit = stateA ? 0.5 : 0;
+    return [
+      "$ 1 0.000005 10.20027730826997 50 5 50 5e-11",
+      // Vcc rail (+5V)
+      "R 272 48 272 16 0 0 40 5 0 0 0.5",
+      // R1 (pull-up 330 ohm) from Vcc down to collector node
+      "r 272 48 272 128 0 330",
+      "w 272 128 272 160 0",
+      "w 272 160 272 192 0",
+      // Output branch to LED
+      "w 272 160 352 160 0",
+      "r 352 160 352 208 0 330",
+      "162 352 208 352 256 1 2.1024259 1 0 0 0.01",
+      "g 352 256 352 272 0",
+      // Q1 NPN Transistor (initialized in cutoff when A=0, avoiding spurious conduction)
+      `t 224 208 272 208 0 1 ${vbeInit} ${vbcInit} 100 default`,
+      "g 272 224 272 240 0",
+      // Base resistor (10k)
+      "r 128 208 224 208 0 10000",
+      // Input signal voltage rail (5V when HIGH, 0V when LOW)
+      `R 128 208 80 208 0 0 40 ${vin} 0 0 0.5`,
+      // Seamless and natural simulator text annotations
+      `x 25 168 135 168 0 14 Input A: ${labelState}`,
+      `x 385 236 465 236 0 14 Output LED (${stateA ? "OFF" : "ON"})`,
+      "x 280 148 340 148 0 12 Inverter Output (Y)"
+    ].join("\n");
+  }
+
+  function updateBadges(stateA) {
+    const inBadge = $('inBadge');
+    const outBadge = $('outBadge');
+    if (stateA === 1) {
+      inBadge.className = 'badge high';
+      inBadge.textContent = '1 · HIGH (5 V)';
+      outBadge.className = 'badge low';
+      outBadge.textContent = '0 · LOW (LED OFF)';
+    } else {
+      inBadge.className = 'badge low';
+      inBadge.textContent = '0 · LOW (0 V)';
+      outBadge.className = 'badge high';
+      outBadge.textContent = '1 · HIGH (LED ON)';
+    }
+    const remoteUrl = "https://www.falstad.com/circuit/circuitjs.html?cct=" + encodeURIComponent(circuitText(stateA));
+    $('open').href = remoteUrl;
+  }
+
+  function applyCircuit(stateA) {
+    currentA = stateA;
+    updateBadges(stateA);
+    if (sim && typeof sim.importCircuit === 'function') {
+      try {
+        sim.importCircuit(circuitText(stateA), false);
+        $('simStatus').textContent = `Input A: ${stateA ? "HIGH (5 V)" : "LOW (0 V)"}`;
+      } catch (err) {
+        console.error("CircuitJS importCircuit failed:", err);
+      }
+    }
+  }
+
+  async function pollState() {
+    if (isChecking) return;
+    isChecking = true;
+    try {
+      const res = await fetch('/api/not_gate_state', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const serverA = Number(data.a) ? 1 : 0;
+        if (serverA !== currentA) {
+          applyCircuit(serverA);
+        }
+      }
+    } catch (_) {
+      // transient network
+    } finally {
+      isChecking = false;
+    }
+  }
+
+  function initializeSimulator() {
+    if (simulatorInitialized) return;
+    try {
+      sim = frame.contentWindow.CircuitJS1;
+    } catch (_) {
+      return;
+    }
+    if (!sim || typeof sim.getElements !== 'function') return;
+    simulatorInitialized = true;
+    if (typeof sim.setMaxTimeStep === 'function') {
+      sim.setMaxTimeStep(1e-5);
+    }
+    $('simStatus').textContent = `CircuitJS locked & active · Input A: ${currentA ? "HIGH (5 V)" : "LOW (0 V)"}`;
+    applyCircuit(currentA);
+  }
+
+  // Determine initial state from server before mounting iframe
+  try {
+    const initRes = await fetch('/api/not_gate_state', { cache: 'no-store' });
+    if (initRes.ok) {
+      const initData = await initRes.json();
+      currentA = Number(initData.a) ? 1 : 0;
+    }
+  } catch (_) {}
+
+  updateBadges(currentA);
+
+  // Mount with locked configuration (hideMenu=true, editable=false)
+  frame.src = `/circuit/circuitjs.html?cct=${encodeURIComponent(circuitText(currentA))}&hideMenu=true&editable=false&hideSidebar=false&hideInfoBox=false`;
+
+  frame.contentWindow.oncircuitjsloaded = initializeSimulator;
+  frame.addEventListener('load', initializeSimulator);
+
+  const initPoll = window.setInterval(() => {
+    initializeSimulator();
+    if (simulatorInitialized) window.clearInterval(initPoll);
+  }, 150);
+
+  // Poll for changes from Streamlit toggle every 75ms
+  window.setInterval(pollState, 75);
+})();
+</script>
+</body>
+</html>

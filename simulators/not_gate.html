@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BJT Inverter (NOT Gate) Simulator</title>
+<style>
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    max-width: 960px;
+    margin: 1rem auto;
+    padding: 0 1rem;
+    background-color: transparent;
+    color: #e2e8f0;
+  }
+  h2 {
+    margin-top: 0;
+    color: #f8fafc;
+    font-size: 1.25rem;
+  }
+  p {
+    color: #cbd5e1;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  iframe {
+    width: 100%;
+    height: 540px;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    background: #000;
+  }
+  a {
+    color: #60a5fa;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.9rem;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  ul {
+    padding-left: 1.25rem;
+    color: #94a3b8;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    margin-top: 0.5rem;
+  }
+  li {
+    margin-bottom: 0.25rem;
+  }
+  b {
+    color: #f1f5f9;
+  }
+</style>
+</head>
+<body>
+  <h2>Transistor Inverter (NOT Gate) Simulation</h2>
+  <p>Click the input switch on the left to toggle <b>A</b> between 0 V and 5 V. The LED shows the output <b>Ā</b>: lit = HIGH, dark = LOW.</p>
+
+  <iframe id="sim" title="Falstad circuit simulator"></iframe>
+
+  <p><a id="open" target="_blank" rel="noopener">Open in full Falstad simulator &rarr;</a></p>
+
+  <ul>
+    <li><b>R1 = 330 Ω</b> (collector pull-up), <b>R2 = 10 kΩ</b> (base resistor), <b>R3 = 330 Ω</b> (LED resistor), <b>Q1 = NPN</b> (β = 100), <b>Vcc = 5 V</b></li>
+    <li><b>A = HIGH</b>: Q1 saturates, Ā ≈ 0.2 V (LOW), LED off</li>
+    <li><b>A = LOW</b>: Q1 off, Ā is pulled up by R1 (HIGH), LED on (about 4–5 mA)</li>
+  </ul>
+
+<script>
+// Falstad circuit text format. Coordinates are on a 16px grid.
+const circuit = [
+  "$ 1 0.000005 10.20027730826997 50 5 50 5e-11",
+  // Vcc rail
+  "R 272 48 272 16 0 0 40 5 0 0 0.5",
+  // R1 (pull-up) from Vcc down to the output node
+  "r 272 48 272 128 0 330",
+  "w 272 128 272 160 0",
+  "w 272 160 272 192 0",
+  // Output tap -> logic output (A-bar)
+  "w 272 160 352 160 0",
+  // R3 limits LED current, LED to ground (anode on top)
+  "r 352 160 352 208 0 330",
+  "162 352 208 352 256 1 2.1024259 1 0 0 0.01",
+  "g 352 256 352 272 0",
+  // Q1 NPN: base (224,208), collector (272,192), emitter (272,224)
+  "t 224 208 272 208 0 1 0 0 100 default",
+  // Emitter to ground
+  "g 272 224 272 240 0",
+  // R2 base resistor
+  "r 128 208 224 208 0 10000",
+  // Logic input A (click to toggle)
+  "L 128 208 80 208 0 0 false 5 0"
+].join("\n");
+
+const src = "https://www.falstad.com/circuit/circuitjs.html?cct=" + encodeURIComponent(circuit);
+document.getElementById("sim").src = src;
+document.getElementById("open").href = src;
+</script>
+</body>
+</html>

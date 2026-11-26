@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; --bg:#002A1B; --panel:#06382A; --line:#1E6A4A; --text:#f3f5f8; --muted:#aab1bd; --yellow:#f3df4b; --green:#42e879; --red:#ff4d57; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:10px 12px 12px; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 2px 8px; }
+  .title { font-size:16px; font-weight:700; }
+  .state { font-size:12px; font-weight:800; letter-spacing:.04em; text-align:right; }
+  .state.on { color:var(--green); } .state.off { color:var(--red); }
+  .stage { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--bg); }
+  iframe { display:block; width:100%; height:440px; border:0; background:var(--bg); }
+  .foot { display:flex; justify-content:space-between; gap:12px; padding:8px 3px 0; color:var(--muted); font-size:12px; }
+  @media(max-width:600px) { iframe { height:360px; } .title { font-size:14px; } }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="title">Live Falstad / CircuitJS transistor NOT gate</div>
+    <div id="state" class="state">CONNECTING TO CIRCUITJS…</div>
+  </div>
+  <div class="stage"><iframe id="circuit" title="Live CircuitJS transistor NOT gate" allow="clipboard-read; clipboard-write"></iframe></div>
+  <div class="foot"><span id="inputLabel">Input A = 0 V</span><span id="outputLabel">Collector output: loading…</span></div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const input = params.get('input') === '1' ? 5 : 0;
+  const frame = document.getElementById('circuit');
+  const state = document.getElementById('state');
+  document.getElementById('inputLabel').textContent = `Input A = ${input === 5 ? 1 : 0} (${input.toFixed(1)} V)`;
+
+  // CircuitJS text format. Input source is driven by the Streamlit toggle.
+  // Collector has a pull-up resistor and a parallel LED + series resistor load.
+  const cct = `$ 1 0.00001 10.20027730826997 50 5 50 5e-11\n` +
+    `v 80 400 80 80 0 0 40 5 0 0 0.5\n` +
+    `v 160 400 160 240 0 0 40 ${input} 0 0 0.5\n` +
+    `r 160 240 256 240 0 10000\n` +
+    `t 288 256 320 256 0 1 0.6 0.6 100 default\n` +
+    `r 320 80 320 144 0 330\n` +
+    `w 80 80 320 80 0\n` +
+    `w 320 144 320 208 0\n` +
+    `w 320 208 440 208 0\n` +
+    `r 440 208 440 272 0 330\n` +
+    `162 440 272 440 336 1 2.1024259 1 0 0 0.01\n` +
+    `w 440 336 440 400 0\n` +
+    `w 320 272 320 400 0\n` +
+    `w 320 400 440 400 0\n` +
+    `w 80 400 160 400 0\n` +
+    `w 160 400 320 400 0\n` +
+    `w 256 240 272 240 0\n` +
+    `w 272 240 272 256 0\n` +
+    `w 272 256 288 256 0\n` +
+    `g 80 400 80 416 0 0\n`;
+
+  frame.src = `/circuit/circuitjs.html?cct=${encodeURIComponent(cct)}&hideMenu=true&editable=false&hideSidebar=false&hideInfoBox=false`;
+  let initialized = false;
+  function readOutput() {
+    try {
+      const sim = frame.contentWindow.CircuitJS1;
+      if (!sim || typeof sim.getElements !== 'function') return false;
+      const elements = sim.getElements();
+      const transistor = elements.find(e => /transistor/i.test(String(e.getType())));
+      const collectorV = transistor && typeof transistor.getVoltage === 'function' ? transistor.getVoltage(1) : NaN;
+      const ledCurrent = elements.filter(e => /resistor/i.test(String(e.getType()))).map(e => {
+        try { return Math.abs(e.getCurrent()); } catch (_) { return 0; }
+      }).reduce((m, v) => Math.max(m, Number.isFinite(v) ? v : 0), 0);
+      if (Number.isFinite(collectorV)) {
+        document.getElementById('outputLabel').textContent = `Collector output: ${collectorV.toFixed(2)} V`;
+        const outputHigh = collectorV > 2.5;
+        state.textContent = input === 0 ? 'TRANSISTOR OFF · OUTPUT HIGH' : 'TRANSISTOR ON · OUTPUT LOW';
+        state.className = `state ${input === 0 ? 'on' : 'off'}`;
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+  frame.addEventListener('load', () => {
+    const poll = window.setInterval(() => {
+      if (readOutput()) { initialized = true; window.clearInterval(poll); }
+    }, 250);
+    window.setTimeout(() => {
+      if (!initialized) state.textContent = 'CIRCUITJS LOADING · CHECK INTERNET';
+    }, 12000);
+  });
+})();
+</script>
+</body>
+</html>

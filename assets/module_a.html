@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module A · Transistor Switching</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+<script src="common.js"></script>
+<style>
+  :root { color-scheme: dark; --bg:#002A1B; --panel:#06382A; --muted:#9FCDB3; --text:#EEF8F1; --accent:#C8F54A; --line:#1E6A4A; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:12px; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; }
+  .layout { display:grid; grid-template-columns:minmax(240px, .72fr) minmax(460px, 1.6fr); gap:18px; align-items:start; }
+  .controls { display:grid; gap:16px; padding:4px 4px 12px; }
+  h2 { margin:0 0 4px; font-size:18px; font-weight:650; }
+  .hint { margin:0 0 8px; color:var(--muted); font-size:13px; }
+  .control { padding:10px 0 4px; }
+  .labelrow { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:8px; }
+  label { font-weight:550; }
+  output { color:var(--accent); font-variant-numeric:tabular-nums; font-weight:650; }
+  input[type=range] { width:100%; accent-color:var(--accent); cursor:pointer; }
+  .range { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; margin-top:2px; }
+  .simhead { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 8px; }
+  .simhead small { color:var(--muted); }
+  .framewrap { overflow:hidden; border-radius:8px; background:#000; border:1px solid #1E6A4A; }
+  #circuitFrame { display:block; width:100%; height:650px; border:0; background:#000; }
+  .readings { margin-top:16px; }
+  .metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .metric { min-width:0; padding:12px; border:1px solid #1E6A4A; border-radius:8px; background:var(--panel); }
+  .metric .name { color:var(--muted); font-size:12px; margin-bottom:5px; }
+  .metric .value { font-size:clamp(17px,1.6vw,24px); font-variant-numeric:tabular-nums; font-weight:650; overflow-wrap:anywhere; }
+  .state { margin-top:10px; padding:11px 13px; border-radius:8px; background:var(--panel); border:1px solid #1E6A4A; }
+  .state strong { margin-right:8px; }
+  .green { color:#6EE7B7; } .yellow { color:#fbbf24; } .red { color:#f87171; }
+  .footer { margin-top:18px; padding:12px 0 4px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+  .model { width:100%; margin-top:28px; padding-top:22px; border-top:1px solid var(--line); }
+  .model h2 { margin:0 0 16px; font-size:20px; font-weight:650; }
+  .equations { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  .equation {
+    --equation-accent:#C8F54A;
+    --equation-bg: rgba(200, 245, 74, 0.08);
+    min-width:0;
+    padding:18px 20px;
+    background: linear-gradient(160deg, #06382A 0%, #043024 100%);
+    border:1px solid #1E6A4A;
+    border-top:3px solid var(--equation-accent);
+    border-radius:12px;
+    box-shadow:0 4px 20px rgba(0,0,0,.25);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .equation:hover {
+    transform: translateY(-2px);
+    border-color: #2E8A62;
+  }
+  .equation:nth-child(2) { --equation-accent:#6EE7B7; --equation-bg: rgba(110, 231, 183, 0.08); }
+  .equation:nth-child(3) { --equation-accent:#FDE047; --equation-bg: rgba(253, 224, 71, 0.08); }
+  .eq-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .eq-badge {
+    color: var(--equation-accent);
+    font-size: 13.5px;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .eq-symbol {
+    font-size: 15px;
+    font-weight: 700;
+    color: #EEF8F1;
+    background: var(--equation-bg);
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .math-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 76px;
+    padding: 12px 10px;
+    background: rgba(10, 13, 18, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 9px;
+    font-size: clamp(16px, 1.25vw, 19px);
+    color: #EEF8F1;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .katex-display {
+    margin: 0 !important;
+  }
+  .eq-desc {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  @media(max-width:1000px) { .equations { grid-template-columns:1fr; } }
+  @media(max-width:900px) { .layout { grid-template-columns:1fr; } #circuitFrame { height:590px; } }
+  @media(max-width:560px) { body { padding:8px; } .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } #circuitFrame { height:500px; } }
+</style>
+</head>
+<body>
+<div class="layout">
+  <section class="controls" aria-label="Circuit controls">
+    <div><h2>Circuit controls</h2><p class="hint">Move a slider and release it to update the live circuit.</p></div>
+    <div class="control">
+      <div class="labelrow"><label for="vin">Input voltage, Vin</label><output id="vinOut" for="vin">0.00 V</output></div>
+      <input id="vin" type="range" min="0" max="5" step="0.1" value="0">
+      <div class="range"><span>0 V</span><span>5 V</span></div>
+    </div>
+    <div class="control">
+      <div class="labelrow"><label for="vcc">Supply voltage, VCC</label><output id="vccOut" for="vcc">5.0 V</output></div>
+      <input id="vcc" type="range" min="3" max="12" step="0.5" value="5">
+      <div class="range"><span>3 V</span><span>12 V</span></div>
+    </div>
+    <div class="control">
+      <div class="labelrow"><label for="rb">Base resistor, RB</label><output id="rbOut" for="rb">4 kΩ</output></div>
+      <input id="rb" type="range" min="1000" max="10000" step="500" value="4000">
+      <div class="range"><span>1 kΩ</span><span>10 kΩ</span></div>
+    </div>
+    <div class="control">
+      <div class="labelrow"><label for="rc">Collector resistor, RC</label><output id="rcOut" for="rc">1 kΩ</output></div>
+      <input id="rc" type="range" min="220" max="2200" step="20" value="1000">
+      <div class="range"><span>220 Ω</span><span>2.2 kΩ</span></div>
+    </div>
+    <div class="state"><strong>Simulation</strong><span id="simStatus">Loading CircuitJS…</span></div>
+  </section>
+
+  <section>
+    <div class="simhead"><h2>Live CircuitJS simulation</h2><small id="simTime">t = —</small></div>
+    <div class="framewrap"><iframe id="circuitFrame" title="Live transistor circuit" allow="clipboard-read; clipboard-write"></iframe></div>
+    <div class="readings">
+      <h2>Electrical readings</h2>
+      <p class="hint">These measurements are read from the CircuitJS transistor and circuit elements, not from a separate Python estimate.</p>
+      <div class="metrics">
+        <div class="metric"><div class="name">Transistor region</div><div class="value" id="region">—</div></div>
+        <div class="metric"><div class="name">Base current, IB</div><div class="value" id="ib">—</div></div>
+        <div class="metric"><div class="name">Collector current, IC</div><div class="value" id="ic">—</div></div>
+        <div class="metric"><div class="name">Base-emitter voltage, VBE</div><div class="value" id="vbe">—</div></div>
+        <div class="metric"><div class="name">Collector-emitter voltage, VCE</div><div class="value" id="vce">—</div></div>
+        <div class="metric"><div class="name">LED state</div><div class="value" id="led">—</div></div>
+      </div>
+      <div class="state"><strong id="stateTitle">Waiting for simulator</strong><span id="stateText">Measurements will appear when CircuitJS is ready.</span></div>
+    </div>
+
+  </section>
+</div>
+
+<section class="model" aria-label="Key transistor equations">
+  <h2>Key equations</h2>
+  <div class="equations">
+    <article class="equation">
+      <div class="eq-header"><span class="eq-badge">Base current</span><span class="eq-symbol">I<sub>B</sub></span></div>
+      <div class="math-box" data-expr="I_B = \max\left(0, \; \frac{V_{\text{in}} - V_{BE}}{R_B}\right)"></div>
+      <div class="eq-desc">Active input voltage overcomes the base-emitter diode junction threshold (~0.7 V).</div>
+    </article>
+    <article class="equation">
+      <div class="eq-header"><span class="eq-badge">Collector current</span><span class="eq-symbol">I<sub>C</sub></span></div>
+      <div class="math-box" data-expr="I_C = \min\left(\beta \cdot I_B, \; \frac{V_{CC} - V_{LED} - V_{CE(\text{sat})}}{R_C}\right)"></div>
+      <div class="eq-desc">Controlled by current gain β in the active region; clamped by external load limits in saturation.</div>
+    </article>
+    <article class="equation">
+      <div class="eq-header"><span class="eq-badge">Collector-emitter voltage</span><span class="eq-symbol">V<sub>CE</sub></span></div>
+      <div class="math-box" data-expr="V_{CE} = V_{BE} - V_{BC}"></div>
+      <div class="eq-desc">Governed by the internal potential difference across base-emitter and base-collector junctions.</div>
+    </article>
+  </div>
+</section>
+
+<p class="footer">CircuitJS is proxied locally so its documented JavaScript interface can be read by Module A. An internet connection is required to load CircuitJS assets. The maximum timestep is set to 10 µs.</p>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const frame = $('circuitFrame');
+  let sim = null;
+  let updating = false;
+
+  // ---------- circuit ----------
+  // Collector: RC -> LED -> NPN. Base: Vin -> RB. Values come from the sliders.
+  function circuitText() {
+    const [vin, vcc, rb, rc] = ['vin', 'vcc', 'rb', 'rc'].map(id => Number($(id).value));
+    return [
+      CircuitLab.HEADER,
+      `v 80 400 80 80 0 0 40 ${vcc} 0 0 0.5`,
+      `v 160 400 160 240 0 0 40 ${vin} 0 0 0.5`,
+      `r 160 240 256 240 0 ${rb}`,
+      't 288 256 320 256 0 1 0.6 0.6 100 default',
+      `r 320 80 320 144 0 ${rc}`,
+      '162 320 144 320 208 1 2.1024259 1 0 0 0.01',
+      'w 80 80 320 80 0',
+      'w 320 208 320 240 0',
+      'w 320 272 320 400 0',
+      'w 80 400 160 400 0',
+      'w 160 400 320 400 0',
+      'w 256 240 272 240 0',
+      'w 272 240 272 256 0',
+      'w 272 256 288 256 0',
+      'g 80 400 80 416 0 0',
+    ].join('\n') + '\n';
+  }
+
+  // ---------- formatting ----------
+  function fmtCurrent(a) {
+    if (!Number.isFinite(a)) return '—';
+    const abs = Math.abs(a);
+    if (abs >= 1) return `${a.toFixed(3)} A`;
+    if (abs >= 0.1) return `${(a * 1000).toFixed(2)} mA`;
+    if (abs >= 0.001) return `${(a * 1000).toFixed(3)} mA`;
+    return `${(a * 1e6).toFixed(2)} µA`;
+  }
+  const fmtVoltage = v => Number.isFinite(v) ? `${v.toFixed(3)} V` : '—';
+  const fmtOhms = r => r >= 1000 ? `${(r / 1000).toFixed(r % 1000 === 0 ? 0 : 1)} kΩ` : `${r} Ω`;
+
+  // ---------- reading CircuitJS ----------
+  const SI_PREFIX = { p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6, m: 1e-3, k: 1e3, M: 1e6 };
+
+  // Parse e.g. "Ib = 12.3 µA" out of the transistor's info lines.
+  function infoValue(lines, key, unit) {
+    const line = lines.find(l => new RegExp(`\\b${key}\\s*=`, 'i').test(l)) || '';
+    const m = line.match(new RegExp(`([-+]?\\d*\\.?\\d+(?:e[-+]?\\d+)?)\\s*(p|n|u|µ|μ|m|k|M)?\\s*${unit}`, 'i'));
+    return m ? Number(m[1]) * (SI_PREFIX[m[2]] || 1) : NaN;
+  }
+
+  function readMeasurements() {
+    if (!sim) return;
+    try {
+      const elements = sim.getElements();
+      const isType = re => e => re.test(String(e.getType()));
+      const transistor = elements.find(isType(/transistor/i));
+      const [rBase, rCollector] = elements.filter(isType(/resistor/i));
+      const current = r => r && typeof r.getCurrent === 'function' ? Math.abs(r.getCurrent()) : NaN;
+
+      let lines = [];
+      try {
+        const raw = transistor.getInfo();
+        lines = (Array.isArray(raw) ? raw : [raw]).map(String);
+      } catch (_) {}
+      const region = lines.map(l => l.match(/cutoff|saturation|active/i)).find(Boolean);
+      const infoOr = (key, unit, fallback) => {
+        const v = infoValue(lines, key, unit);
+        return Number.isFinite(v) ? Math.abs(v) : fallback;
+      };
+
+      // NPN posts: base = 0, collector = 1, emitter = 2.
+      const vbeMeasured = transistor.getVoltage(0) - transistor.getVoltage(2);
+      const loadCurrent = current(rCollector);
+      const ic = infoOr('Ic', 'A', loadCurrent);
+      const vbe = infoValue(lines, 'Vbe', 'V');
+
+      render({
+        state: region ? region[0].toUpperCase() : '—',
+        ib: infoOr('Ib', 'A', current(rBase)),
+        ic,
+        vbe: Number.isFinite(vbe) ? vbe : vbeMeasured,
+        vce: infoValue(lines, 'Vce', 'V'),
+        ledOn: (Number.isFinite(loadCurrent) ? loadCurrent : ic) > 1e-5,
+        time: typeof sim.getTime === 'function' ? sim.getTime() : NaN,
+        timeStep: typeof sim.getTimeStep === 'function' ? sim.getTimeStep() : NaN,
+      });
+    } catch (_) {
+      $('simStatus').textContent = 'Simulator is running; waiting for measurement data.';
+    }
+  }
+
+  // ---------- display ----------
+  const REGIONS = {
+    CUTOFF:     ['Cutoff', 'red', 'Base drive is insufficient; the transistor is off and collector current is near zero.'],
+    SATURATION: ['Saturation', 'green', 'The transistor is strongly on. Collector current is limited primarily by the load circuit.'],
+    ACTIVE:     ['Active region', 'yellow', 'Collector current is controlled by base drive and the load.'],
+  };
+
+  function render(m) {
+    const [title, color, text] = REGIONS[m.state] ||
+      ['Live simulator measurements', '', 'Values are being read from CircuitJS.'];
+    $('region').textContent = m.state;
+    $('region').className = `value ${color || 'yellow'}`;
+    $('ib').textContent = fmtCurrent(m.ib);
+    $('ic').textContent = fmtCurrent(m.ic);
+    $('vbe').textContent = fmtVoltage(m.vbe);
+    $('vce').textContent = fmtVoltage(m.vce);
+    $('led').textContent = m.ledOn ? 'ON' : 'OFF';
+    $('led').className = `value ${m.ledOn ? 'green' : 'red'}`;
+    $('stateTitle').textContent = title;
+    $('stateTitle').className = color;
+    $('stateText').textContent = text;
+    $('simTime').textContent = Number.isFinite(m.time)
+      ? `t = ${(m.time * 1000).toFixed(1)} ms · Δt = ${Number.isFinite(m.timeStep) ? (m.timeStep * 1e6).toFixed(1) + ' µs' : '—'}`
+      : 't = —';
+    $('simStatus').textContent = 'CircuitJS connected · live measurements';
+  }
+
+  // ---------- sliders ----------
+  function showSliderValues() {
+    $('vinOut').textContent = `${Number($('vin').value).toFixed(2)} V`;
+    $('vccOut').textContent = `${Number($('vcc').value).toFixed(2)} V`;
+    $('rbOut').textContent = fmtOhms(Number($('rb').value));
+    $('rcOut').textContent = fmtOhms(Number($('rc').value));
+  }
+
+  // Re-import into the running CircuitJS instead of reloading the iframe.
+  function applyValues() {
+    if (!sim || updating) return;
+    updating = true;
+    $('simStatus').textContent = 'Updating circuit…';
+    try {
+      sim.importCircuit(circuitText(), false);
+      window.setTimeout(() => { updating = false; readMeasurements(); }, 150);
+    } catch (e) {
+      updating = false;
+      $('simStatus').textContent = 'Could not update CircuitJS. See the browser console.';
+      console.error('CircuitJS importCircuit failed', e);
+    }
+  }
+
+  ['vin', 'vcc', 'rb', 'rc'].forEach(id => {
+    $(id).addEventListener('input', showSliderValues);
+    $(id).addEventListener('change', applyValues);
+  });
+
+  // ---------- start ----------
+  showSliderValues();
+  if (typeof katex !== 'undefined') {
+    document.querySelectorAll('.math-box').forEach(el =>
+      katex.render(el.dataset.expr, el, { throwOnError: false, displayMode: true }));
+  }
+  CircuitLab.connect(frame, circuitText(), {
+    onReady(s) {
+      sim = s;
+      sim.onupdate = readMeasurements;
+      sim.onanalyze = () => window.setTimeout(readMeasurements, 30);
+      $('simStatus').textContent = 'CircuitJS connected';
+      readMeasurements();
+    },
+    onTimeout: () => { $('simStatus').textContent = 'Still loading CircuitJS; check your internet connection.'; },
+  });
+})();
+</script>
+</body>
+</html>
